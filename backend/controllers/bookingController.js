@@ -1,4 +1,3 @@
-
 const Booking = require("../models/Booking");
 const Service = require("../models/Service");
 const Counter = require("../models/Counter");

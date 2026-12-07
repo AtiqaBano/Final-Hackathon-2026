@@ -4,17 +4,33 @@ const applyProvider = async (req, res) => {
   try {
     const { providerDocuments } = req.body;
 
-    if (!providerDocuments || providerDocuments.length === 0) {
+    if (
+      !Array.isArray(providerDocuments) ||
+      providerDocuments.length === 0 ||
+      providerDocuments.some((doc) => typeof doc !== "string" || !doc.trim())
+    ) {
       return res.status(400).json({
-        message: "Please provide your documents"
+        message: "Please provide valid provider documents",
       });
     }
 
     const user = await User.findById(req.user._id);
 
+    if (user.role === "Admin") {
+      return res.status(400).json({
+        message: "Admin cannot apply as a provider",
+      });
+    }
+
     if (user.providerStatus === "Pending") {
       return res.status(400).json({
-        message: "Application already submitted"
+        message: "Application already submitted",
+      });
+    }
+
+    if (user.providerStatus === "Approved") {
+      return res.status(400).json({
+        message: "Provider account is already approved",
       });
     }
 
@@ -27,10 +43,10 @@ const applyProvider = async (req, res) => {
 
     res.status(200).json({
       message: "Provider application submitted successfully",
-      providerStatus: user.providerStatus
+      providerStatus: user.providerStatus,
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: "Provider application failed" });
   }
 };
 
@@ -40,15 +56,24 @@ const reviewProvider = async (req, res) => {
 
     if (!["Approved", "Rejected"].includes(status)) {
       return res.status(400).json({
-        message: "Status must be Approved or Rejected"
+        message: "Status must be Approved or Rejected",
       });
     }
 
-    const user = await User.findById(req.params.id);
+    const user = await User.findOne({
+      _id: req.params.id,
+      role: "Provider",
+    });
 
-    if (!user || user.role !== "Provider") {
+    if (!user) {
       return res.status(404).json({
-        message: "Provider not found"
+        message: "Provider not found",
+      });
+    }
+
+    if (user.providerStatus !== "Pending") {
+      return res.status(400).json({
+        message: "Only pending applications can be reviewed",
       });
     }
 
@@ -57,25 +82,26 @@ const reviewProvider = async (req, res) => {
 
     await user.save();
 
-    res.status(200).json({
+    res.json({
       message: `Provider ${status.toLowerCase()} successfully`,
       providerStatus: user.providerStatus,
-      isVerified: user.isVerified
+      isVerified: user.isVerified,
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: "Provider review failed" });
   }
 };
 
 const getProviders = async (req, res) => {
   try {
     const providers = await User.find({
-      role: "Provider"
-    }).select("name email providerStatus isVerified");
+      role: "Provider",
+    }).select("name email phone area providerStatus isVerified");
 
     res.json(providers);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: "Unable to fetch providers" });
   }
 };
-module.exports = { applyProvider, reviewProvider , getProviders };
+
+module.exports = { applyProvider, reviewProvider, getProviders };

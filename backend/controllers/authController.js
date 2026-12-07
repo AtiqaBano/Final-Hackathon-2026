@@ -11,51 +11,112 @@ const generateToken = (user) => {
   );
 };
 
-// Customer Signup
-exports.signup = async (req, res) => {
+const createAccount = async (req, res, forcedRole = null) => {
   try {
-    const { name, email, password, phone, area } = req.body;
+    const {
+      name,
+      email,
+      password,
+      phone,
+      area,
+      role: requestedRole,
+      inviteCode,
+    } = req.body;
 
-    if (!name || !email || !password) {
-      return res.status(400).json({ message: "All required fields must be filled" });
+    if (!name?.trim() || !email?.trim() || !password) {
+      return res.status(400).json({
+        message: "Name, email and password are required",
+      });
     }
 
-    if (password.length < 8) {
-      return res.status(400).json({ message: "Password must be at least 8 characters" });
+    if (typeof password !== "string" || password.length < 8) {
+      return res.status(400).json({
+        message: "Password must be at least 8 characters",
+      });
     }
 
-    const existingUser = await User.findOne({ email });
+    const role = forcedRole || requestedRole || "Customer";
+
+    if (!["Customer", "Provider", "Admin"].includes(role)) {
+      return res.status(400).json({ message: "Invalid account role" });
+    }
+
+    if (role === "Admin") {
+      if (
+        !process.env.ADMIN_INVITE_CODE ||
+        typeof inviteCode !== "string" ||
+        inviteCode !== process.env.ADMIN_INVITE_CODE
+      ) {
+        return res.status(403).json({
+          message: "Invalid admin invitation code",
+        });
+      }
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const existingUser = await User.findOne({ email: normalizedEmail });
 
     if (existingUser) {
-      return res.status(409).json({ message: "Email already registered" });
+      return res.status(409).json({
+        message: "Email already registered",
+      });
     }
 
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    const user = await User.create({
-      name,
-      email,
+    const userData = {
+      name: name.trim(),
+      email: normalizedEmail,
       password: hashedPassword,
-      phone,
-      area,
-      role: "Customer",
-    });
+      phone: phone?.trim() || "",
+      area: area?.trim() || "",
+      role,
+    };
 
-    const token = generateToken(user);
+    if (role === "Provider") {
+      userData.providerStatus = "Pending";
+      userData.isVerified = false;
+    }
 
-    res.status(201).json({
-      message: "Account created successfully",
-      token,
+    const user = await User.create(userData);
+
+    const response = {
+      message:
+        role === "Provider"
+          ? "Provider application submitted. Waiting for admin approval."
+          : "Account created successfully",
       user: {
         id: user._id,
         name: user.name,
         email: user.email,
         role: user.role,
+        providerStatus: user.providerStatus,
       },
-    });
+    };
+
+    if (role !== "Provider") {
+      response.token = generateToken(user);
+    }
+
+    return res.status(201).json(response);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "Email already registered",
+      });
+    }
+
+    console.error("Signup error:", error);
+    return res.status(500).json({
+      message: "Account creation failed",
+    });
   }
+};
+
+// Customer, Provider and Admin signup
+exports.signup = async (req, res) => {
+  return createAccount(req, res);
 };
 
 // Login
@@ -63,15 +124,35 @@ exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    const user = await User.findOne({ email }).select("+password");
+    if (!email || !password) {
+      return res.status(400).json({
+        message: "Email and password are required",
+      });
+    }
+
+    const user = await User.findOne({
+      email: email.trim().toLowerCase(),
+    }).select("+password");
 
     if (!user || !(await bcrypt.compare(password, user.password))) {
-      return res.status(401).json({ message: "Invalid email or password" });
+      return res.status(401).json({
+        message: "Invalid email or password",
+      });
+    }
+
+    if (user.role === "Provider" && user.providerStatus !== "Approved") {
+      return res.status(403).json({
+        message:
+          user.providerStatus === "Rejected"
+            ? "Your provider application was rejected. Please contact admin."
+            : "Your provider account is waiting for admin approval.",
+        providerStatus: user.providerStatus,
+      });
     }
 
     const token = generateToken(user);
 
-    res.json({
+    return res.json({
       message: "Login successful",
       token,
       user: {
@@ -79,46 +160,18 @@ exports.login = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        providerStatus: user.providerStatus,
       },
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error("Login error:", error);
+    return res.status(500).json({
+      message: "Login failed",
+    });
   }
 };
 
-// Admin Signup
+// Backward-compatible admin signup route
 exports.adminSignup = async (req, res) => {
-  try {
-    const { name, email, password, inviteCode } = req.body;
-
-    if (inviteCode !== process.env.ADMIN_INVITE_CODE) {
-      return res.status(403).json({ message: "Invalid admin invite code" });
-    }
-
-    const existingUser = await User.findOne({ email });
-
-    if (existingUser) {
-      return res.status(409).json({ message: "Email already registered" });
-    }
-
-    if (!name || !email || !password || password.length < 8) {
-      return res.status(400).json({ message: "Valid details and 8-character password required" });
-    }
-
-    const hashedPassword = await bcrypt.hash(password, 12);
-
-    const user = await User.create({
-      name,
-      email,
-      password: hashedPassword,
-      role: "Admin",
-    });
-
-    res.status(201).json({
-      message: "Admin created successfully",
-      token: generateToken(user),
-    });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
+  return createAccount(req, res, "Admin");
 };

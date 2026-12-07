@@ -80,27 +80,27 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="w-full min-w-0 max-w-full space-y-6 overflow-x-hidden">
+    <div className="w-full min-w-0 max-w-full space-y-5 overflow-x-hidden sm:space-y-6">
 
-      {/* Hero */}
-      <section className="flex w-full min-w-0 flex-col justify-between gap-6 rounded-3xl bg-navy p-6 text-white sm:flex-row sm:items-center sm:p-8">
+      {/* Hero Section */}
+      <section className="flex w-full min-w-0 flex-col justify-between gap-5 rounded-2xl bg-navy p-5 text-white sm:rounded-3xl sm:p-8 lg:flex-row lg:items-center">
         <div className="min-w-0 flex-1">
-          <p className="mb-2 text-sm font-medium text-teal">
+          <p className="mb-2 text-xs font-semibold tracking-wider text-teal sm:text-sm">
             SAHULAT PLATFORM
           </p>
 
-          <h1 className="break-words text-2xl font-bold sm:text-3xl">
+          <h1 className="break-words text-2xl font-bold leading-tight sm:text-3xl lg:text-4xl">
             Your services, simplified.
           </h1>
 
-          <p className="mt-2 text-sm text-slate-300">
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
             Book trusted everyday services from one place.
           </p>
         </div>
 
         <Link
           to="/services"
-          className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-xl bg-gold px-5 py-3 font-semibold text-navy transition hover:brightness-105 sm:self-center"
+          className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-gold px-5 py-3 text-sm font-semibold text-navy transition hover:brightness-105 sm:w-fit sm:text-base"
         >
           <Plus size={19} />
           Book a Service
@@ -108,22 +108,25 @@ export default function Dashboard() {
       </section>
 
       {/* Statistics */}
-      <section className="grid w-full min-w-0 grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4">
         {stats.map(({ title, value, icon: Icon, color }) => (
           <div
             key={title}
-            className="min-w-0 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm"
+            className="min-w-0 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:p-5"
           >
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-sm text-slate-500">{title}</p>
-                <h2 className="mt-2 break-words text-2xl font-bold text-navy">
+                <p className="break-words text-xs text-slate-500 sm:text-sm">
+                  {title}
+                </p>
+
+                <h2 className="mt-2 break-words text-xl font-bold text-navy sm:text-2xl">
                   {loading ? "..." : value}
                 </h2>
               </div>
 
-              <div className={`shrink-0 rounded-xl p-3 ${color}`}>
-                <Icon size={23} />
+              <div className={`shrink-0 rounded-xl p-2.5 sm:p-3 ${color}`}>
+                <Icon size={21} className="sm:h-6 sm:w-6" />
               </div>
             </div>
           </div>
@@ -132,37 +135,40 @@ export default function Dashboard() {
 
       {/* Recent Bookings */}
       <section className="w-full min-w-0 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5 sm:p-6">
-          <div>
-            <h2 className="text-lg font-bold text-navy">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 sm:p-6">
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-navy sm:text-lg">
               Recent Bookings
             </h2>
-            <p className="mt-1 text-sm text-slate-500">
+
+            <p className="mt-1 text-xs text-slate-500 sm:text-sm">
               Your latest service requests
             </p>
           </div>
 
           <Link
             to="/bookings"
-            className="flex shrink-0 items-center gap-1 text-sm font-semibold text-teal hover:underline"
+            className="flex shrink-0 items-center gap-1 text-xs font-semibold text-teal hover:underline sm:text-sm"
           >
             View all <ArrowUpRight size={16} />
           </Link>
         </div>
 
         {loading ? (
-          <p className="p-8 text-center text-slate-500">
+          <p className="p-8 text-center text-sm text-slate-500">
             Loading bookings...
           </p>
         ) : bookings.length === 0 ? (
-          <div className="p-10 text-center">
+          <div className="p-8 text-center sm:p-10">
             <CalendarDays
               className="mx-auto mb-3 text-slate-300"
               size={36}
             />
+
             <p className="font-semibold text-navy">
               No bookings yet
             </p>
+
             <p className="mt-1 text-sm text-slate-500">
               Your bookings will appear here.
             </p>
@@ -172,21 +178,23 @@ export default function Dashboard() {
             {bookings.slice(0, 5).map((booking) => (
               <div
                 key={booking._id}
-                className="flex min-w-0 flex-col justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center sm:px-6"
+                className="flex min-w-0 flex-col justify-between gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-6"
               >
-                <div className="min-w-0">
-                  <p className="break-words font-semibold text-navy">
+                <div className="min-w-0 flex-1">
+                  <p className="break-words text-sm font-semibold text-navy sm:text-base">
                     {booking.serviceName ||
                       booking.service?.name ||
                       "Service"}
                   </p>
 
-                  <p className="mt-1 break-words text-xs text-slate-500">
-                    {booking.trackingNumber} · {booking.area}
+                  <p className="mt-1 break-all text-xs text-slate-500">
+                    {booking.trackingNumber || "No tracking number"}
+                    {" · "}
+                    {booking.area || "Area not specified"}
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 sm:justify-end">
                   <span
                     className={`rounded-full px-3 py-1 text-xs font-semibold ${
                       statusStyle[booking.status] ||
@@ -197,7 +205,7 @@ export default function Dashboard() {
                   </span>
 
                   <span className="text-sm font-bold text-navy">
-                    Rs. {Number(booking.amount).toLocaleString()}
+                    Rs. {Number(booking.amount || 0).toLocaleString()}
                   </span>
                 </div>
               </div>

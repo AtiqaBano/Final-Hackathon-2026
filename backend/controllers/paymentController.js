@@ -33,14 +33,10 @@ const payForBooking = async (req, res) => {
         customer: req.user._id,
       }).session(session);
 
-      if (!booking) {
-        throw new Error("Booking not found");
-      }
-
+      if (!booking) throw new Error("Booking not found");
       if (booking.paymentStatus === "Paid") {
         throw new Error("This booking has already been paid");
       }
-
       if (booking.status === "Cancelled") {
         throw new Error("Cancelled booking cannot be paid");
       }
@@ -50,15 +46,11 @@ const payForBooking = async (req, res) => {
           _id: req.user._id,
           walletBalance: { $gte: booking.amount },
         },
-        {
-          $inc: { walletBalance: -booking.amount },
-        },
+        { $inc: { walletBalance: -booking.amount } },
         { new: true, session }
       );
 
-      if (!customer) {
-        throw new Error("Insufficient wallet balance");
-      }
+      if (!customer) throw new Error("Insufficient wallet balance");
 
       const updatedBooking = await Booking.findOneAndUpdate(
         {
@@ -66,9 +58,7 @@ const payForBooking = async (req, res) => {
           customer: req.user._id,
           paymentStatus: "Pending",
         },
-        {
-          $set: { paymentStatus: "Paid" },
-        },
+        { $set: { paymentStatus: "Paid" } },
         { new: true, session }
       );
 
@@ -79,16 +69,14 @@ const payForBooking = async (req, res) => {
       const receiptNumber = `RCT-${Date.now()}`;
 
       const [payment] = await Payment.create(
-        [
-          {
-            customer: req.user._id,
-            booking: booking._id,
-            amount: booking.amount,
-            idempotencyKey,
-            receiptNumber,
-            status: "Successful",
-          },
-        ],
+        [{
+          customer: req.user._id,
+          booking: booking._id,
+          amount: booking.amount,
+          idempotencyKey,
+          receiptNumber,
+          status: "Successful",
+        }],
         { session }
       );
 
@@ -136,4 +124,49 @@ const getWallet = async (req, res) => {
   }
 };
 
-module.exports = { payForBooking, getWallet };
+const getPaymentHistory = async (req, res) => {
+  try {
+    const payments = await Payment.find({
+      customer: req.user._id,
+    })
+      .populate("booking", "trackingNumber serviceName status")
+      .sort({ createdAt: -1 });
+
+    res.status(200).json({ payments });
+  } catch (error) {
+    res.status(500).json({
+      message: error.message || "Unable to load payment history",
+    });
+  }
+};
+
+const getPaymentReceipt = async (req, res) => {
+  try {
+    const payment = await Payment.findOne({
+      _id: req.params.paymentId,
+      customer: req.user._id,
+    }).populate(
+      "booking",
+      "trackingNumber serviceName status amount"
+    );
+
+    if (!payment) {
+      return res.status(404).json({
+        message: "Payment receipt not found",
+      });
+    }
+
+    res.status(200).json({ payment });
+  } catch (error) {
+    res.status(500).json({
+      message: error.message || "Unable to load receipt",
+    });
+  }
+};
+
+module.exports = {
+  payForBooking,
+  getWallet,
+  getPaymentHistory,
+  getPaymentReceipt,
+};
